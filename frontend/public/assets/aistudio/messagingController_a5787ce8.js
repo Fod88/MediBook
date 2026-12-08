@@ -1,0 +1,8 @@
+const messagingService = require("../services/messaging/messagingService");
+function handleError(res, error) { if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message }); console.error("Messaging error:", error); return res.status(500).json({ success: false, message: "Internal server error." }); }
+async function create(req, res) { try { return res.status(200).json({ success: true, data: await messagingService.createOrGetConversation({ user: req.user, doctorId: req.body?.doctorId, patientId: req.body?.patientId }) }); } catch (error) { return handleError(res, error); } }
+async function list(req, res) { try { return res.status(200).json({ success: true, data: await messagingService.listConversations(req.user) }); } catch (error) { return handleError(res, error); } }
+async function messages(req, res) { try { return res.status(200).json({ success: true, data: await messagingService.listMessages({ conversationId: req.params.id, user: req.user, before: req.query.before, limit: req.query.limit }) }); } catch (error) { return handleError(res, error); } }
+async function send(req, res) { try { return res.status(201).json({ success: true, data: await messagingService.sendMessage({ conversationId: req.params.id, user: req.user, body: req.body?.body }) }); } catch (error) { return handleError(res, error); } }
+async function read(req, res) { try { return res.status(200).json({ success: true, data: await messagingService.markConversationRead({ conversationId: req.params.id, user: req.user }) }); } catch (error) { return handleError(res, error); } }
+module.exports = { create, list, messages, send, read };

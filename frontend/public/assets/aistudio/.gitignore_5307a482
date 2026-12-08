@@ -1,0 +1,6 @@
+node_modules/
+.env
+.env.*
+!.env.example
+# Uploaded doctor profile images and private verification documents
+/storage/

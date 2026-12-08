@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+  --mb-primary: #1769AA;
+  --mb-primary-hover: #12548A;
+  --mb-navy: #172B4D;
+  --mb-soft-blue: #EAF3FB;
+  --mb-bg: #F5F8FC;
+  --mb-surface: #FFFFFF;
+  --mb-text: #1D2939;
+  --mb-text-muted: #667085;
+  --mb-border: #E4EAF1;
+  --mb-success: #15803D;
+  --mb-warning: #B45309;
+  --mb-error: #B91C1C;
+}
+
+html[dir="rtl"] body {
+  font-family: "IBM Plex Sans Arabic", "Cairo", sans-serif;
+}
+
+html[dir="ltr"] body {
+  font-family: "DM Sans", "Plus Jakarta Sans", sans-serif;
+}
+
+.font-display {
+  font-family: "Plus Jakarta Sans", "Cairo", sans-serif;
+}
+
+html[dir="rtl"] .font-display {
+  font-family: "Cairo", "IBM Plex Sans Arabic", sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

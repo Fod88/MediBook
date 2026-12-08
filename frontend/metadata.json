@@ -1,0 +1,8 @@
+{
+  "name": "MediBook",
+  "description": "Multi-role healthcare appointment booking, doctor scheduling, and clinical operations platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
