@@ -17,13 +17,15 @@ const messagingRoutes = require("./routes/messagingRoutes");
 const adminAnalyticsRoutes = require("./routes/adminAnalyticsRoutes");
 const doctorFileRoutes = require("./routes/doctorFileRoutes");
 const mongoose = require("mongoose");
+const connectDB = require("./config/database");
 const path = require("node:path");
 
 const app = express();
 
 app.disable("x-powered-by");
 
-const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+const defaultTrustProxyHops = process.env.VERCEL ? 1 : 0;
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? defaultTrustProxyHops);
 if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 10) {
     throw new Error("TRUST_PROXY_HOPS must be an integer between 0 and 10.");
 }
@@ -105,12 +107,7 @@ app.use((req, res, next) => {
 });
 
 // Public profile images use immutable random filenames; private verification files are never mounted here.
-app.use("/uploads/doctor-profiles", express.static(path.join(__dirname, "../storage/public/doctor-profiles"), {
-    maxAge: "1d",
-    immutable: true,
-    // Profile images are public and embedded by the separate Frontend origin.
-    setHeaders(res) { res.setHeader("Cross-Origin-Resource-Policy", "cross-origin"); }
-}));
+app.use("/uploads/doctor-profiles", express.static(path.join(__dirname, "../storage/public/doctor-profiles"), { maxAge: "1d", immutable: true }));
 
 app.use((req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
@@ -130,14 +127,38 @@ app.get("/health/live", (req, res) => {
     return res.status(200).json({ success: true, status: "alive" });
 });
 
-app.get("/health/ready", (req, res) => {
+app.get("/health/ready", async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const ready = mongoose.connection.readyState === 1;
-    return res.status(ready ? 200 : 503).json({
-        success: ready,
-        status: ready ? "ready" : "not_ready",
-        dependencies: { mongodb: ready ? "connected" : "disconnected" }
-    });
+    try {
+        await connectDB();
+        return res.status(200).json({
+            success: true,
+            status: "ready",
+            dependencies: { mongodb: "connected" }
+        });
+    } catch (error) {
+        console.error("[Readiness] MongoDB is unavailable:", error.message);
+        return res.status(503).json({
+            success: false,
+            status: "not_ready",
+            dependencies: { mongodb: "disconnected" }
+        });
+    }
+});
+
+// Vercel may invoke the exported Express app without executing index.js.
+// Ensure MongoDB is connected before any API route accesses a model.
+app.use("/api", async (req, res, next) => {
+    try {
+        await connectDB();
+        return next();
+    } catch (error) {
+        console.error("[API Database Guard] MongoDB connection unavailable:", error.message);
+        return res.status(503).json({
+            success: false,
+            message: "Database temporarily unavailable. Please try again shortly."
+        });
+    }
 });
 
 app.use("/api/auth", authRoutes);
