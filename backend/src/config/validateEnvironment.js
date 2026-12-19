@@ -53,6 +53,11 @@ function validateEnvironment(env = process.env) {
     requireCompleteGroup(env, SMTP_KEYS, "SMTP", errors);
     requireCompleteGroup(env, WHATSAPP_KEYS, "WhatsApp Cloud API", errors);
     requireCompleteGroup(env, PAYMOB_KEYS, "Paymob", errors);
+    const cloudinaryKeys = ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"];
+    requireCompleteGroup(env, cloudinaryKeys, "Cloudinary", errors);
+    if (isProduction && !cloudinaryKeys.every(key => configured(env[key]))) {
+        errors.push("Cloudinary must be configured in production for durable doctor profile image uploads.");
+    }
 
     if (configured(env.FRONTEND_BASE_URL)) {
         const error = validateAbsoluteUrl(env.FRONTEND_BASE_URL, "FRONTEND_BASE_URL", { httpsOnly: isProduction });
@@ -116,7 +121,8 @@ function validateEnvironment(env = process.env) {
             paymob: PAYMOB_KEYS.every(key => configured(env[key])),
             kashier: String(env.KASHIER_ENABLED || "false").toLowerCase() === "true",
             email: SMTP_KEYS.every(key => configured(env[key])),
-            whatsapp: WHATSAPP_KEYS.every(key => configured(env[key]))
+            whatsapp: WHATSAPP_KEYS.every(key => configured(env[key])),
+            cloudinary: cloudinaryKeys.every(key => configured(env[key]))
         }
     };
 }

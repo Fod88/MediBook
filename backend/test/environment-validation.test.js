@@ -14,7 +14,8 @@ test("environment validation allows cash-only development without optional provi
         paymob: false,
         kashier: false,
         email: false,
-        whatsapp: false
+        whatsapp: false,
+        cloudinary: false
     });
 });
 

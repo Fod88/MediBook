@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 const Doctor = require("../models/Doctor");
 const VerificationDocument = require("../models/VerificationDocument");
 const AuditLog = require("../models/AuditLog");
-const storage = require("../services/storage/localStorageProvider");
+const storage = require("../services/storage/profileImageStorage");
+const privateStorage = require("../services/storage/localStorageProvider");
 const { detectFileType, sanitizeOriginalName } = require("../utils/fileValidation");
 
 function validateRawFile(req, res, allowedMimes, maxBytes) {
@@ -23,15 +24,18 @@ async function uploadProfileImage(req, res) {
         if (!doctor) return res.status(404).json({ success: false, message: "Doctor profile not found." });
         const saved = await storage.save({ buffer: req.body, visibility: "public", folder: "doctor-profiles", extension: fileType.extension });
         const oldUrl = doctor.profileImageUrl;
-        doctor.profileImageUrl = `/uploads/doctor-profiles/${saved.storageKey.split("/").pop()}`;
+        doctor.profileImageUrl = saved.url || `/uploads/doctor-profiles/${saved.storageKey.split("/").pop()}`;
         await doctor.save();
         if (oldUrl?.startsWith("/uploads/doctor-profiles/")) {
-            try { await storage.deleteFile({ visibility: "public", storageKey: `doctor-profiles/${oldUrl.split("/").pop()}` }); } catch (error) { console.warn("Old doctor profile image cleanup failed:", error.message); }
+            try { await storage.deleteFile({ visibility: "public", storageKey: `doctor-profiles/${oldUrl.split("/").pop()}` }); } catch (error) { console.warn("Old local doctor profile image cleanup failed:", error.message); }
+        } else {
+            const oldPublicId = storage.publicIdFromUrl(oldUrl);
+            if (oldPublicId) { try { await storage.deleteFile({ visibility: "public", storageKey: `cloudinary:${oldPublicId}` }); } catch (error) { console.warn("Old Cloudinary profile image cleanup failed:", error.message); } }
         }
         return res.status(200).json({ success: true, data: { profileImageUrl: doctor.profileImageUrl } });
     } catch (error) {
         console.error("Upload doctor profile image error:", error);
-        return res.status(500).json({ success: false, message: "Could not save profile image." });
+        return res.status(error.code === "CLOUDINARY_NOT_CONFIGURED" ? 503 : 500).json({ success: false, message: error.code === "CLOUDINARY_NOT_CONFIGURED" ? error.message : "Could not save profile image." });
     }
 }
 
@@ -45,7 +49,8 @@ async function uploadVerificationDocument(req, res) {
         if (!doctor) return res.status(404).json({ success: false, message: "Doctor profile not found." });
         const existingDocumentCount = await VerificationDocument.countDocuments({ doctor: doctor._id });
         if (existingDocumentCount >= 20) return res.status(409).json({ success: false, message: "The maximum number of verification documents has been reached." });
-        const saved = await storage.save({ buffer: req.body, visibility: "private", folder: "verification-documents", extension: fileType.extension });
+        if (process.env.NODE_ENV === "production" || process.env.VERCEL) return res.status(503).json({ success: false, message: "Private document storage is not configured yet. Uploads are temporarily unavailable." });
+        const saved = await privateStorage.save({ buffer: req.body, visibility: "private", folder: "verification-documents", extension: fileType.extension });
         let document;
         try {
             document = await VerificationDocument.create({
@@ -58,7 +63,7 @@ async function uploadVerificationDocument(req, res) {
                 uploadedBy: req.user._id
             });
         } catch (error) {
-            await storage.deleteFile({ visibility: "private", storageKey: saved.storageKey }).catch(() => {});
+            await privateStorage.deleteFile({ visibility: "private", storageKey: saved.storageKey }).catch(() => {});
             throw error;
         }
         if (doctor.verification?.status !== "verified") {
@@ -109,7 +114,8 @@ async function streamVerificationDocument(req, res) {
         if (!mongoose.isValidObjectId(req.params.doctorId) || !mongoose.isValidObjectId(req.params.documentId)) return res.status(400).json({ success: false, message: "Invalid ID." });
         const document = await VerificationDocument.findOne({ _id: req.params.documentId, doctor: req.params.doctorId }).select("+storageKey mimeType originalName");
         if (!document) return res.status(404).json({ success: false, message: "Document not found." });
-        const buffer = await storage.readPrivate(document.storageKey);
+        if (process.env.NODE_ENV === "production" || process.env.VERCEL) return res.status(503).json({ success: false, message: "Private document storage is not configured yet." });
+        const buffer = await privateStorage.readPrivate(document.storageKey);
         res.set({ "Content-Type": document.mimeType, "Content-Length": String(buffer.length), "Content-Disposition": `inline; filename="${document.originalName.replace(/["\\]/g, "")}"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
         return res.status(200).send(buffer);
     } catch (error) {

@@ -1,0 +1,25 @@
+{
+  "name": "MediBook — Healthcare Appointment & Practice Platform",
+  "short_name": "MediBook",
+  "description": "Book verified specialists and manage healthcare appointments.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F8FC",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "/icons/medibook-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/medibook-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
